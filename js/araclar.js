@@ -70,33 +70,69 @@ function tekerlek(s,o){const g=new V.Group(),M=ortak(),r=s.r,w=.32,ri=r*.68;
 function extrudeProfil(s,W,bev,L,daralt){const geo=new V.ExtrudeGeometry(s,{depth:W-bev*2,bevelEnabled:true,bevelThickness:bev,bevelSize:bev*.6,bevelOffset:-bev*.6,bevelSegments:5,curveSegments:18});
  geo.translate(0,0,-(W-bev*2)/2);const p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,p.getZ(i)*daralt(p.getX(i),p.getY(i)));return geo}
 
+/* ---- yumuşak gövde: enine kesitlerden örülen yüzey ---- */
+function egri(noktalar,yaricap){ /* köşeleri yuvarlatılmış çizginin y(x) fonksiyonu */
+ const n=[noktalar[0]];
+ for(let i=1;i<noktalar.length-1;i++){const[a,b,c]=[noktalar[i-1],noktalar[i],noktalar[i+1]],
+  u=Math.hypot(a[0]-b[0],a[1]-b[1]),v=Math.hypot(c[0]-b[0],c[1]-b[1]),d=Math.min(yaricap,u*.48,v*.48),
+  p=[b[0]+(a[0]-b[0])*d/u,b[1]+(a[1]-b[1])*d/u],q=[b[0]+(c[0]-b[0])*d/v,b[1]+(c[1]-b[1])*d/v];
+  for(let k=0;k<=8;k++){const t=k/8,s=1-t;n.push([s*s*p[0]+2*s*t*b[0]+t*t*q[0],s*s*p[1]+2*s*t*b[1]+t*t*q[1]])}}
+ n.push(noktalar[noktalar.length-1]);
+ return x=>{if(x<=n[0][0])return n[0][1];for(let i=1;i<n.length;i++)if(x<=n[i][0]){const a=n[i-1],b=n[i];return a[1]+(b[1]-a[1])*(x-a[0])/Math.max(1e-6,b[0]-a[0])}return n[n.length-1][1]}}
+/* kesitler: her x için sağdan tepeye [y,z] noktaları; sol yarı aynalanır. secim(i,j,x) -> malzeme */
+function orgu(g,xs,yarim,secim,kapak){
+ const halka=xs.map(x=>{const y=yarim(x);return[...y.map(p=>[x,p[0],p[1]]),...y.slice(0,-1).reverse().map(p=>[x,p[0],-p[1]])]}),
+  m=halka[0].length,poz=halka.flat(2),ind=[];
+ for(let i=0;i<xs.length-1;i++)for(let j=0;j<m-1;j++){const a=i*m+j,b=a+m;ind.push(a,b,a+1,b,b+1,a+1)}
+ const tam=new V.BufferGeometry();tam.setAttribute('position',new V.Float32BufferAttribute(poz,3));tam.setIndex(ind);tam.computeVertexNormals();
+ const nor=tam.attributes.normal.array,kova=new Map();
+ const koy=(mat,p,n)=>{let k=kova.get(mat);if(!k)kova.set(mat,k={p:[],n:[],u:[]});k.p.push(...p);k.n.push(...n);k.u.push(p[0],p[1]+p[2])};
+ let t=0;for(let i=0;i<xs.length-1;i++)for(let j=0;j<m-1;j++){const mat=secim(Math.min(j,m-2-j),(xs[i]+xs[i+1])/2);
+  for(let k=0;k<6;k++){const v=ind[t++]*3;koy(mat,poz.slice(v,v+3),nor.slice(v,v+3))}}
+ if(kapak)for(const[i,yon]of[[0,-1],[xs.length-1,1]]){const h=halka[i],o=h.reduce((s,p)=>[s[0]+p[0]/m,s[1]+p[1]/m,0],[0,0,0]);
+  for(let j=0;j<m;j++){const a=h[j],b=h[(j+1)%m];for(const p of yon>0?[o,b,a]:[o,a,b])koy(kapak,p,[yon,0,0])}}
+ for(const[mat,k]of kova){const geo=new V.BufferGeometry();geo.setAttribute('position',new V.Float32BufferAttribute(k.p,3));geo.setAttribute('normal',new V.Float32BufferAttribute(k.n,3));geo.setAttribute('uv',new V.Float32BufferAttribute(k.u,2));ekle(g,geo,mat)}}
+const ornekle=(a,b,n,ek=[])=>[...new Set([...Array(n+1)].map((_,i)=>a+(b-a)*i/n).concat(ek.filter(x=>x>a&&x<b)).map(x=>+x.toFixed(3)))].sort((p,q)=>p-q);
+const YARICAP={tosbaga:.9,super:.55,jdm:.4,hatch:.38,minibus:.3,suv:.3,wagon:.36,sedan:.3,klasik:.24,muscle:.3,e30:.22};
+
 function yedekArac(tip,o){
  const s=SINIF[tip],M=ortak(),kok=new V.Group(),govde=new V.Group(),L=s.L,W=s.W,boya=boyaMat(o),hx=L/2,wx=s.wb/2,r=s.r;
  kok.add(govde);
- /* alt gövde: çamurluk boşluklu yan profil */
- const sh=new V.Shape(),a=r+.07,th=Math.asin(Math.max(-1,(s.y0-r)/a));
- sh.moveTo(-hx+.08,s.y0);
- for(const x of[-wx,wx]){sh.lineTo(x-Math.cos(th)*a,s.y0);sh.absarc(x,r,a,Math.PI-th,th,true)}
- sh.lineTo(hx-.08,s.y0);const g=s.govde;
- sh.quadraticCurveTo(hx,s.y0,g[g.length-1][0],g[g.length-1][1]);
- for(let i=g.length-2;i>=0;i--){const p=g[i],q=g[i+1];if(i===g.length-2||i===0)sh.quadraticCurveTo((p[0]+q[0])/2+(i?.08:-.05),Math.max(p[1],q[1]),p[0],p[1]);else sh.lineTo(p[0],p[1])}
- const plan=x=>1-.13*Math.pow(Math.min(1,Math.abs(x)/hx),5);
- ekle(govde,extrudeProfil(sh,W,.16,L,plan),boya);
- kutu(govde,s.wb+r*1.2,r*1.3,W-.8,M.siyah,0,r+.12,0);
- /* kabin: cam, tavan, direkler */
- const [c0,c1,c2,c3]=s.cam,kw=W*.84,h=c1[1]-c0[1],egim=(x,y)=>1-.2*Math.max(0,Math.min(1,(y-c0[1]+.08)/h));
- const cs=new V.Shape();cs.moveTo(c0[0],c0[1]-.08);cs.lineTo(c1[0],c1[1]);cs.quadraticCurveTo((c1[0]+c2[0])/2,Math.max(c1[1],c2[1])+.1,c2[0],c2[1]);cs.lineTo(c3[0],c3[1]-.08);
- const cam=CAMMAT[o.film]||(CAMMAT[o.film]=new V.MeshPhysicalMaterial({color:0x0b1520,metalness:.6,roughness:.03,transparent:true,opacity:.45+o.film*.55,envMapIntensity:1.8,depthWrite:false}));
+ /* alt gövde: yuvarlak burun, omuz hattı, kavisli çamurluklar */
+ const g=s.govde,a=r+.07,rad=YARICAP[tip]||.3,n=g.length;
+ const ust=egri([[-hx,g[1][1]-.09],...g.slice(1,-1).map((p,i)=>i===0?[Math.max(p[0],-hx+.08),p[1]]:p),[hx,g[n-1][1]+.07]].sort((p,q)=>p[0]-q[0]),rad);
+ const ucu=x=>{const t=Math.min(1,(hx-Math.abs(x))/.3);return Math.sqrt(Math.max(0,1-(1-t)*(1-t)))};
+ const kemer=x=>{for(const c of[-wx,wx]){const d=Math.abs(x-c);if(d<a)return Math.max(s.y0,r+Math.sqrt(a*a-d*d))}return s.y0};
+ const yanW=x=>(W/2*(1-.09*Math.pow(Math.abs(x)/hx,4))+[-wx,wx].reduce((t,c)=>t+.035*Math.exp(-Math.pow((x-c)/(a*.9),2)),0))*(.84+.16*ucu(x));
+ const kesit=x=>{const e=ucu(x),w=yanW(x),alt=s.y0+(1-e)*.09,u=ust(x),orta=(u+alt)/2,tp=orta+(u-orta)*(.8+.2*e),
+   ya=Math.max(alt+.03,kemer(x)),ic=Math.min(W/2-.34,w-.05),omuz=Math.max(tp-.17,ya+.04),kose=Math.max(tp-.05,ya+.07),kenar=Math.max(tp-.005,ya+.095);
+  return{alt:[[alt,0],[alt,ic],[ya,ic],[ya,w*.955]],
+   dis:[[ya,w*.955],[ya+.035,w*.99],[Math.max(ya+.07,(alt+omuz)*.5),w],[omuz,w*.99],[kose,w*.945],[kenar,w*.82],[Math.max(tp+.012,kenar-.03),w*.5],[tp+.028,0]]}};
+ const kemerX=[-wx,wx].flatMap(c=>[...Array(15)].map((_,i)=>c-a*Math.cos(i*Math.PI/14)).concat(c-a-.004,c+a+.004));
+ const xs=ornekle(-hx,hx,46,kemerX.concat([-hx+.03,-hx+.09,-hx+.18,hx-.18,hx-.09,hx-.03]));
+ orgu(govde,xs,x=>kesit(x).dis,()=>boya,boya);
+ orgu(govde,xs,x=>kesit(x).alt,()=>M.siyah,M.siyah);
+ /* kabin: tek parça cam kubbe; tavan ve direkler yüzeyin üstüne boyanır */
+ const [c0,c1,c2,c3]=s.cam,kw=W*.84,h=c1[1]-c0[1];
+ const cati=egri([[c0[0],ust(c0[0])-.03],c1,[(c1[0]+c2[0])/2,Math.max(c1[1],c2[1])+.075],c2,[c3[0],ust(c3[0])-.02]],Math.max(.16,rad*.8));
+ const kubbe=x=>{const b=ust(x)-.035,t=Math.max(b+.012,cati(x)),H=t-b,bw=Math.min(W*.445,yanW(x)*.93),tw=bw-Math.min(1,H/h)*W*.1;
+  return[[b,bw],[b+.035,bw-.008],[b+H*.55,(bw+tw)/2+.012],[b+H*.88,tw],[b+H*.965,tw*.9],[b+H,tw*.62],[b+H+.025,0]]};
+ const cam=CAMMAT[o.film]||(CAMMAT[o.film]=new V.MeshPhysicalMaterial({color:0x05090f,metalness:.35,roughness:.04,transparent:true,opacity:.62+o.film*.38,envMapIntensity:.9,depthWrite:false}));
+ const tavanM=o.karbon?M.karbon:o.tavan?boyaMat({renk:o.tavan,boya:'metalik'}):boya,bx=(c1[0]+c2[0])/2-.1;
+ const uzun=['suv','wagon','minibus'].includes(tip),cEk=tip==='minibus'?[(c1[0]+bx)/2,(bx+c2[0])/2]:uzun?[(c1[0]+bx)/2-.05]:[];
+ const cD=c1[0]+(['hatch','tosbaga'].includes(tip)?.2:uzun?.04:.12);
+ orgu(govde,ornekle(c0[0],c3[0],44,[c1[0],c2[0],cD,bx-.04,bx+.04,...cEk.flatMap(x=>[x-.035,x+.035])]),kubbe,(j,x)=>{
+   if(j>=4)return x>c1[0]-.02&&x<c2[0]+.02?tavanM:cam;
+   if(j===3)return boya;
+   if(j===0)return M.siyah;
+   if(x<cD&&x>c0[0]+.04)return boya;
+   if(Math.abs(x-bx)<.04||cEk.some(e=>Math.abs(x-e)<.035))return M.siyah;
+   return cam});
  /* iç mekan */
- for(const z of[-.36,.36]){yuvarlak(govde,.16,h*.6,.42,M.siyah,(c1[0]+c2[0])/2-.15,c0[1]+h*.22,z)}
- kutu(govde,.3,.14,kw*.8,M.siyah,c3[0]-.35,c0[1]+.02,0);
- ekle(govde,extrudeProfil(cs,kw,.07,L,egim),cam).castShadow=false;
- const tz=kw/2*.8,ts=new V.Shape();ts.moveTo(c1[0]-.05,c1[1]-.04);ts.quadraticCurveTo((c1[0]+c2[0])/2,Math.max(c1[1],c2[1])+.1,c2[0]+.05,c2[1]-.04);ts.lineTo(c2[0],c2[1]+.02);ts.quadraticCurveTo((c1[0]+c2[0])/2,Math.max(c1[1],c2[1])+.17,c1[0],c1[1]+.02);
- ekle(govde,extrudeProfil(ts,tz*2+.08,.05,L,()=>1),o.karbon?M.karbon:o.tavan?boyaMat({renk:o.tavan,boya:'metalik'}):boya);
- for(const k of[1,-1]){const alt=k*(kw/2+.005),ust=k*(tz+.015);
-  cubuk(govde,[c0[0],c0[1],alt],[c1[0],c1[1],ust],.1,boya);cubuk(govde,[c3[0],c3[1],alt],[c2[0],c2[1],ust],.07,boya);
-  const bx=(c1[0]+c2[0])/2-.1;cubuk(govde,[bx,c0[1],alt],[bx,c1[1]+.02,ust],.06,M.siyah);
-  cubuk(govde,[c0[0],c0[1]+.01,alt],[c3[0],c3[1]+.01,alt],.035,M.krom);
+ for(const z of[-.36,.36]){yuvarlak(govde,.16,h*.55,.42,M.siyah,(c1[0]+c2[0])/2-.15,c0[1]+h*.2,z)}
+ kutu(govde,.3,.12,kw*.8,M.siyah,c3[0]-.35,c0[1]-.01,0);
+ for(const k of[1,-1]){const alt=k*(kw/2+.02);
+  cubuk(govde,[c0[0]+.08,ust(c0[0]+.08)-.015,alt],[c3[0]-.08,ust(c3[0]-.08)-.015,alt],.022,M.krom);
   /* ayna */
   kutu(govde,.07,.05,.2,M.siyah,c3[0]-.12,c3[1]+.05,k*(W/2));
   yuvarlak(govde,.16,.14,.24,boya,c3[0]-.13,c3[1]+.11,k*(W/2+.13));
@@ -108,23 +144,27 @@ function yedekArac(tip,o){
   /* çamurluk dudağı */
   for(const x of[-wx,wx])ekle(govde,new V.TorusGeometry(a+.015,tip==='suv'?.06:.028,8,28,Math.PI),tip==='suv'?M.siyah:boya,x,r,k*(W/2-.02))}
  /* kaput */
- const e=g[g.length-2],f=g[g.length-3],kp=[(e[0]+f[0])/2,(e[1]+f[1])/2],aci=Math.atan2(e[1]-f[1],e[0]-f[0]),ku=Math.hypot(e[0]-f[0],e[1]-f[1]);
+ const e=g[g.length-2],f=g[g.length-3],kp=[(e[0]+f[0])/2,ust((e[0]+f[0])/2)],aci=Math.atan2(e[1]-f[1],e[0]-f[0]),ku=Math.hypot(e[0]-f[0],e[1]-f[1]);
  if(o.karbon){yuvarlak(govde,ku*.86,.05,W*.62,M.karbon,kp[0],kp[1]+.035,0,.015).rotation.z=aci}
- for(const k of[1,-1])cubuk(govde,[f[0]+.1,f[1]+.015,k*W*.32],[e[0]-.1,e[1]+.015,k*W*.3],.014,M.siyah);
  if(tip==='muscle'){yuvarlak(govde,.8,.14,.55,o.karbon?M.karbon:boya,kp[0],kp[1]+.09,0,.04).rotation.z=aci;kutu(govde,.03,.07,.42,M.siyah,kp[0]+.42,kp[1]+.09,0);
-  for(const z of[-.2,.2]){const q=g[g.length-2];cubuk(govde,[f[0],f[1]+.05,z*2],[q[0],q[1]+.05,z*2],.09,M.siyah)}}
+  for(const z of[-.4,.4])for(let i=0;i<8;i++){const x0=c3[0]+.04+(hx-.2-c3[0])*i/8,x1=c3[0]+.04+(hx-.2-c3[0])*(i+1)/8;cubuk(govde,[x0,ust(x0)+.014,z],[x1,ust(x1)+.014,z],.07,M.siyah)}}
  /* farlar, stoplar, tamponlar */
  const on=g[g.length-1],arka=g[0],fy=(on[1]+e[1])/2-.02,far=farMat(o.far);
- const fx=tip==='super'?hx-.2:hx-.06,fyy=tip==='super'?.55:fy;
+ const fx=tip==='super'?hx-.22:hx-.035,fyy=tip==='super'?ust(fx)-.045:Math.min(fy,ust(fx)-.09);
  for(const k of[1,-1]){const z=k*W*.31;
   if(['muscle','sedan','klasik','tosbaga','minibus'].includes(tip)){const c=silindir(govde,.11,.11,.08,far,fx+.03,fyy,z);c.rotation.z=Math.PI/2;ekle(govde,new V.TorusGeometry(.12,.022,8,24),M.krom,fx+.07,fyy,z).rotation.y=Math.PI/2}
   else yuvarlak(govde,.12,tip==='super'?.06:.12,.4,far,fx,fyy,z,.025).rotation.y=k*.14;
-  kutu(govde,.06,.05,.1,M.sinyal,fx-.02,fyy-.11,k*W*.4);
+  if(!['muscle','sedan','klasik','tosbaga','minibus'].includes(tip))yuvarlak(govde,.09,tip==='super'?.11:.17,.46,M.siyah,fx-.012,fyy,z,.035).rotation.y=k*.14;
+  kutu(govde,.06,.04,.09,M.sinyal,fx,fyy-.115,k*W*.33);
+  yuvarlak(govde,.08,.18,.47,M.siyah,-hx+.055,arka[1]+(g[1][1]-arka[1])*.68,k*W*.29,.025);
   yuvarlak(govde,.09,.14,.42,M.stop,-hx+.045,arka[1]+(g[1][1]-arka[1])*.68,k*W*.3,.02);
   for(const [x,renk,boy] of[[hx+.08,o.far,.75],[-hx-.08,'#ff1010',.6]]){const sp=new V.Sprite(haleMat(renk));sp.position.set(x,x>0?fyy:arka[1]+(g[1][1]-arka[1])*.68,z);sp.scale.set(boy,boy,1);govde.add(sp)}}
  const tampon=['muscle','sedan','klasik','tosbaga','minibus'].includes(tip)?M.krom:M.siyah;
- yuvarlak(govde,.24,.18,W*.9,tampon,hx-.08,s.y0+.1,0,.06);yuvarlak(govde,.24,.2,W*.9,tampon,-hx+.08,s.y0+.12,0,.06);
- for(let i=0;i<3;i++)kutu(govde,.03,.022,W*.34,i===1?M.krom:M.siyah,hx+.035,s.y0+.22+i*.045,0);
+ if(tip!=='super')yuvarlak(govde,.22,.15,yanW(hx-.1)*2+.03,tampon,hx-.07,s.y0+.11,0,.07);yuvarlak(govde,.22,.17,yanW(-hx+.1)*2+.03,tampon,-hx+.07,s.y0+.13,0,.07);
+ /* ızgara ve hava girişi */
+ const iy=Math.min(fyy,ust(hx)-.11);
+ if(tip!=='tosbaga'){if(tip!=='super'){yuvarlak(govde,.05,.15,W*.36,M.siyah,hx-.008,iy,0,.02);for(const d of[-.035,.035])kutu(govde,.02,.014,W*.33,M.krom,hx+.02,iy+d,0)}
+  yuvarlak(govde,.05,.075,W*.46,M.siyah,hx+.035,s.y0+.1,0,.02)}
  kutu(govde,.02,.11,.5,ORTAK.plaka||(ORTAK.plaka=new V.MeshStandardMaterial({color:0xf5f5f5})),-hx-.045,s.y0+.34,0);
  if(tip==='jdm'||tip==='super')yuvarlak(govde,.3,.05,W*.96,M.karbon,hx-.1,s.y0-.01,0,.015);
  /* egzoz */
