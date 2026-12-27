@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><title>Usta Otomotiv</title><link rel="stylesheet" href="css/stil.css"></head><body>
+<canvas id="c"></canvas><div id="yukleniyor" >Galeri hazırlanıyor…</div><div id="etiketler"></div><span id="model" hidden></span>
+<div id="hud"><div class="cam" id="para"></div><div class="cam sev"><span><span id="sev"></span> <small id="tp"></small></span><div class="bar"><i id="xp"></i></div></div>
+<div class="cam mevsim"><button data-a="mevsim" data-v="kis" aria-label="Kış">❄️</button><button data-a="mevsim" data-v="yaz" aria-label="Yaz">☀️</button><button data-a="mevsim" data-v="gece" aria-label="Gece">🌙</button></div>
+<button class="cam" data-a="menu" data-v="ayar" aria-label="Ayarlar">⚙️</button><button class="cam" id="tam" aria-label="Tam ekran" hidden>⛶</button></div>
+<div id="logo">USTA <b>OTOMOTİV</b></div>
+<div id="bildirim" class="cam" role="status" hidden></div><div id="kart" class="cam" hidden></div><div id="panel" class="cam" hidden></div>
+<nav id="menu" class="cam"><button data-a="menu" data-v="garaj"><span>🏠</span>Garaj</button><button data-a="menu" data-v="servis"><span>🔧</span>Servis</button><button data-a="menu" data-v="magaza"><span>🛒</span>Mağaza</button><button data-a="menu" data-v="modifiye"><span>🎨</span>Modifiye</button><button data-a="menu" data-v="surus"><span>🚗</span>Sürüş/Şehir</button></nav>
+<div id="surus" hidden><div class="cam gosterge2"><b id="surusHiz">0</b> km/s</div><button class="cam" id="don" data-a="garajaDon" data-v="0">🏠 Galeriye dön</button>
+<div class="yon"><button class="cam" data-a="sur" data-v="sol" aria-label="Sola">◀</button><button class="cam" data-a="sur" data-v="sag" aria-label="Sağa">▶</button></div>
+<div class="pedal"><button class="cam" data-a="sur" data-v="el">DRİFT</button><button class="cam" data-a="sur" data-v="fren">FREN</button><button class="cam gaz" data-a="sur" data-v="gaz">GAZ</button></div></div>
+<div id="yarisUI" class="cam" hidden><div id="yazi" aria-live="polite"></div><div class="iz"><i id="iz2" style="background:#ff4fa0"></i><i id="iz1" style="background:#ffc533"></i></div>
+<div class="gosterge"><span><b id="hiz">0</b> km/s</span><span>Vites <b id="vno">1</b></span></div><div class="devir"><div id="ibre"></div></div>
+<div id="sonuc" hidden><p id="sonucYazi"></p><button data-a="vazgec" data-v="0">Galeriye dön</button></div><button id="vb" data-a="vites">VİTES ▲</button><button id="vazgec" data-a="vazgec" data-v="0">Yarıştan çık</button></div><script>(()=>{const d=document,k=d.documentElement,b=d.getElementById('tam'),ac=k.requestFullscreen||k.webkitRequestFullscreen;if(!ac)return;b.hidden=false;
+b.onclick=()=>{if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else{const s=ac.call(k);if(s&&s.catch)s.catch(()=>{})}}})()</script>
+<script>addEventListener('error',e=>{const y=document.getElementById('yukleniyor');if(y&&e.message)y.textContent='Oyun açılamadı: '+e.message});</script>
+<script src="lib/three.min.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="lib/DRACOLoader.js"></script>
+<script src="lib/fflate.min.js"></script>
+<script src="lib/USDZLoader.js"></script>
+<script src="config.js"></script>
+<script src="js/doku-ses.js"></script>
+<script src="js/araclar.js"></script>
+<script src="js/modeller.js"></script>
+<script src="js/e30.js"></script>
+<script src="js/dunya.js"></script>
+<script src="js/sehir.js"></script>
+<script src="js/oyun.js"></script>
+<script src="js/surus.js"></script>
+</body></html>

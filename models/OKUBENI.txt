@@ -1,0 +1,5 @@
+Sketchfab'den indirdiğin .glb dosyalarını bu klasöre koy.
+Dosya adları proje klasöründeki config.js içindeki "dosya" alanıyla aynı olmalı
+(örnek: hatchback.glb, sedan.glb, supercar.glb, showroom.glb, koltuk.glb).
+İndirirken "glTF" ya da "GLB" biçimini seç. Model yan/ters duruyorsa config.js'te donus değerini 90/180/-90 yap.
+Her modelin lisansını kontrol et; çoğu Sketchfab modeli sahibinin adının anılmasını ister.
