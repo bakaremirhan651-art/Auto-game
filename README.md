@@ -1,6 +1,6 @@
 # Usta Otomotiv
 
-**Oyna:** https://bakaremirhan651-art.github.io/auto-game/
+**Oyna:** https://bakaremirhan651-art.github.io/Auto-game/
 
 
 ## Çalıştırma
